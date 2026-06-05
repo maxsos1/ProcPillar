@@ -1,0 +1,56 @@
+name: Release
+
+# Push a tag like v0.1.0 to build the macOS app and create a draft release.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ./src-tauri -> target
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build and create release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: ProcPillar ${{ github.ref_name }}
+          releaseDraft: true
+          prerelease: false
+          # Universal build: one .dmg that runs on both Apple Silicon and Intel.
+          args: --target universal-apple-darwin
+          releaseBody: |
+            ### Install
+            Download the `.dmg` below, open it and drag **ProcPillar** to your Applications folder.
+
+            The app is not notarised, so the first time you open it: right-click **ProcPillar → Open**, or run
+            `xattr -dr com.apple.quarantine /Applications/ProcPillar.app`.
+
+            ---
+            _Edit this draft to paste the changelog for this version, then publish._
